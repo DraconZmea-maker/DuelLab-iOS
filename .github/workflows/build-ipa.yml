@@ -1,0 +1,33 @@
+name: Build Duel Lab IPA
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+jobs:
+  build:
+    runs-on: macos-15-intel
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract game source
+        run: unzip -q DuelLab-iOS-source-v1.zip
+      - name: Build iPhone application
+        run: |
+          cd DuelLab-iOS
+          xcodebuild -project DuelLab.xcodeproj -scheme DuelLab -configuration Release -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath "$RUNNER_TEMP/DuelBuild" CODE_SIGNING_ALLOWED=NO build
+      - name: Package unsigned IPA
+        run: |
+          mkdir -p "$RUNNER_TEMP/package/Payload" dist
+          cp -R "$RUNNER_TEMP/DuelBuild/Build/Products/Release-iphoneos/DuelLab.app" "$RUNNER_TEMP/package/Payload/"
+          test -f "$RUNNER_TEMP/package/Payload/DuelLab.app/Web/index.html"
+          cd "$RUNNER_TEMP/package"
+          zip -qry "$GITHUB_WORKSPACE/dist/DuelLab.ipa" Payload
+          unzip -t "$GITHUB_WORKSPACE/dist/DuelLab.ipa" >/dev/null
+      - name: Downloadable archive containing IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: DuelLab-IPA
+          path: dist/DuelLab.ipa
+          if-no-files-found: error
+          retention-days: 30
